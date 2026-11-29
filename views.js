@@ -1,6 +1,6 @@
 // HTML-Erzeugung (reine Funktionen, Node-testbar)
-import { MON, MONL, CLASSES, MONTH_END, yearOverview, pulseCard, bikeWear, bikeStats, years, rangeAvg, DEFAULT_LIMITS, yearStats, yearTotals, monthPulse } from './compute.js?v=20';
-import { ACCENTS } from './theme.js?v=20';
+import { MON, MONL, CLASSES, MONTH_END, yearOverview, pulseCard, bikeWear, bikeStats, years, rangeAvg, DEFAULT_LIMITS, yearStats, yearTotals, monthPulse } from './compute.js?v=21';
+import { ACCENTS } from './theme.js?v=21';
 
 export const de = (n, d = 0) => Number(n).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
