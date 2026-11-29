@@ -165,6 +165,8 @@ export function settingsSheet(accent, limits, goal) {
   <h3>Jahresziel</h3><div class="stpr one"><button data-goal="-100" aria-label="weniger">−</button><span>${de(goal)} km</span><button data-goal="100" aria-label="mehr">+</button></div>
   <h3>Verschleiß-Grenzen</h3><div class="sub">Ab diesen Kilometern wechselt die Anzeige auf gelb bzw. rot.</div>
   ${rows.map(([k, n, img]) => `<div class="limrow"><div class="ln"><img src="${img}" alt="" width="26" height="26">${n}</div><div class="two">${stp('#C98A00', 'Gelb ab', k, 0)}${stp('#C0392B', 'Rot ab', k, 1)}</div></div>`).join('')}
+  <h3>Daten sichern</h3><div class="sub">Als CSV für Excel. Das Free-Projekt hat keine automatische Sicherung, deshalb ab und zu exportieren.</div>
+  <div class="exprow"><button type="button" class="ghost" data-exp="rides">Fahrten</button><button type="button" class="ghost" data-exp="changes">Wechsel</button><button type="button" class="ghost" data-exp="bikes">Räder</button></div>
   <div id="sherr"></div></div>`;
 }
 

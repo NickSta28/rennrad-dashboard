@@ -153,3 +153,4 @@ nav button{font-size:13px;padding:0 6px}
 .wband{position:absolute;left:8px;right:8px;bottom:80px;height:40px;background:var(--tint);border-radius:10px;z-index:-1}
 .wbtns{display:flex;gap:8px;margin-top:14px}.wbtns button{flex:1;margin:0}
 .wcols{isolation:isolate}
+.exprow{display:flex;gap:8px;margin:10px 0}.exprow button{flex:1;margin:0}

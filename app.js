@@ -1,10 +1,11 @@
-import { openWheel } from './wheel.js?v=12';
+import { exportSet } from './export.js?v=13';
+import { openWheel } from './wheel.js?v=13';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=12';
-import { parseRows, summary, runImport } from './import.js?v=12';
-import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, newView, de as _de } from './views.js?v=12';
-import { years, DEFAULT_LIMITS } from './compute.js?v=12';
-import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=12';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=13';
+import { parseRows, summary, runImport } from './import.js?v=13';
+import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, newView, de as _de } from './views.js?v=13';
+import { years, DEFAULT_LIMITS } from './compute.js?v=13';
+import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=13';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const root = document.getElementById('app');
@@ -45,7 +46,7 @@ async function stats() {
 }
 
 async function dataView() {
-  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 27.11.-12</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
+  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 29.11.-13</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
   <div class="card"><h2>Datenstand</h2><div id="st" class="sub">Wird geladen …</div></div>
   <div class="card"><h2>Rohdatei importieren</h2>
     <div class="sub">Die Datei wird nur in deinem Browser gelesen und unter deinem Login gespeichert.</div>
@@ -182,6 +183,7 @@ function openSettings() {
     wrap.querySelector('#scrim').onclick = close; wrap.querySelector('#shdone').onclick = close;
     wrap.querySelectorAll('[data-acc]').forEach((b) => { b.onclick = () => { st.accent = applyTheme(b.dataset.acc); persistSettings(); draw(); }; });
     wrap.querySelector('[data-goal]')?.parentElement.querySelectorAll('[data-goal]').forEach((b) => { b.onclick = () => { st.goal = Math.max(500, st.goal + +b.dataset.goal); persistSettings(); draw(); }; });
+    wrap.querySelectorAll('[data-exp]').forEach((b) => { b.onclick = () => { try { const n = exportSet(b.dataset.exp, state.db); wrap.querySelector('#sherr').innerHTML = `<div class="ok">${n} Zeilen exportiert.</div>`; } catch (e) { wrap.querySelector('#sherr').innerHTML = `<div class="err">Export fehlgeschlagen: ${esc(e.message)}</div>`; } }; });
     wrap.querySelectorAll('[data-lim]').forEach((b) => { b.onclick = () => {
       const [k, i, dlt] = b.dataset.lim.split(':'); const v = st.limits[k].slice(); v[+i] = Math.max(100, v[+i] + +dlt);
       if (v[0] >= v[1]) { if (+i === 0) v[0] = v[1] - 100; else v[1] = v[0] + 100; }
