@@ -1,5 +1,5 @@
 // Verwaltung: Räder und Laufradsätze anlegen/bearbeiten, Foto-Upload
-import { esc } from './views.js?v=18';
+import { esc } from './views.js?v=19';
 
 const S = (x) => (x === null || x === undefined ? x : String(x));
 async function resizeToBlob(file, max = 1200) {

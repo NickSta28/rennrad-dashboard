@@ -1,12 +1,12 @@
-import { openManage } from './manage.js?v=18';
-import { exportSet } from './export.js?v=18';
-import { openWheel } from './wheel.js?v=18';
+import { openManage } from './manage.js?v=19';
+import { exportSet } from './export.js?v=19';
+import { openWheel } from './wheel.js?v=19';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=18';
-import { parseRows, summary, runImport } from './import.js?v=18';
-import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, changesSheet, newView, trophyView, jahreView, calendarView, withSeg, de as _de } from './views.js?v=18';
-import { years, DEFAULT_LIMITS } from './compute.js?v=18';
-import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=18';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=19';
+import { parseRows, summary, runImport } from './import.js?v=19';
+import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, changesSheet, newView, trophyView, jahreView, calendarView, withSeg, de as _de } from './views.js?v=19';
+import { years, DEFAULT_LIMITS } from './compute.js?v=19';
+import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=19';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const root = document.getElementById('app');
@@ -47,7 +47,7 @@ async function stats() {
 }
 
 async function dataView() {
-  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 29.11.-18</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
+  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 29.11.-19</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
   <div class="card"><h2>Datenstand</h2><div id="st" class="sub">Wird geladen …</div></div>
   <div class="card"><h2>Rohdatei importieren</h2>
     <div class="sub">Die Datei wird nur in deinem Browser gelesen und unter deinem Login gespeichert.</div>
@@ -126,7 +126,24 @@ function tabbar() {
 function openRide(id) { state.scroll = window.scrollY; state.view = { type: 'ride', id: String(id) }; shell(); window.scrollTo(0, 0); }
 function closeView() { state.view = null; shell(); window.scrollTo(0, state.scroll); }
 
+function bindActivity(scope, r) {
+  const d = state.db;
+    scope.querySelector('#edit').onclick = () => { state.view = { type: 'new', form: { edit: r }, from: r.id }; shell(); window.scrollTo(0, 0); };
+    const box = scope.querySelector('#delbox');
+    box.querySelector('#del').onclick = () => {
+      box.innerHTML = `<div class="delask" role="alert">Diese Aktivität endgültig löschen?<div class="btnrow"><button type="button" class="dangerbtn" id="del-yes">Ja, löschen</button><button type="button" class="ghost" id="del-no">Abbrechen</button></div><div id="del-err"></div></div>`;
+      box.querySelector('#del-no').onclick = () => shell();
+      box.querySelector('#del-yes').onclick = async (ev) => {
+        ev.target.disabled = true; ev.target.textContent = 'Wird gelöscht …';
+        const { error } = await sb.schema('rad').from('rides').delete().eq('id', Number(r.id));
+        if (error) { box.querySelector('#del-err').innerHTML = `<div class="err">Löschen fehlgeschlagen: ${esc(error.message)}</div>`; ev.target.disabled = false; ev.target.textContent = 'Ja, löschen'; return; }
+        d.rides = d.rides.filter((x) => x.id !== r.id); d.changes = d.changes.filter((c) => String(c.ride_id) !== String(r.id)); state.view = null; shell(); window.scrollTo(0, state.scroll || 0);
+      };
+    };
+}
+
 async function shell() {
+  root.classList.remove('md');
   if (state.tab === 'daten' && !state.view) { await dataView(); tabbar(); return; }
   if (!state.db) {
     root.innerHTML = '<div class="sub">Wird geladen …</div>';
@@ -138,18 +155,7 @@ async function shell() {
     if (!r) { state.view = null; return shell(); }
     root.innerHTML = activityView(r, d.bikes, d.wheelsets); tabbar();
     root.querySelector('#back').onclick = closeView;
-    root.querySelector('#edit').onclick = () => { state.view = { type: 'new', form: { edit: r }, from: r.id }; shell(); window.scrollTo(0, 0); };
-    const box = root.querySelector('#delbox');
-    box.querySelector('#del').onclick = () => {
-      box.innerHTML = `<div class="delask" role="alert">Diese Aktivität endgültig löschen?<div class="btnrow"><button type="button" class="dangerbtn" id="del-yes">Ja, löschen</button><button type="button" class="ghost" id="del-no">Abbrechen</button></div><div id="del-err"></div></div>`;
-      box.querySelector('#del-no').onclick = () => shell();
-      box.querySelector('#del-yes').onclick = async (ev) => {
-        ev.target.disabled = true; ev.target.textContent = 'Wird gelöscht …';
-        const { error } = await sb.schema('rad').from('rides').delete().eq('id', Number(r.id));
-        if (error) { box.querySelector('#del-err').innerHTML = `<div class="err">Löschen fehlgeschlagen: ${esc(error.message)}</div>`; ev.target.disabled = false; ev.target.textContent = 'Ja, löschen'; return; }
-        d.rides = d.rides.filter((x) => x.id !== r.id); d.changes = d.changes.filter((c) => String(c.ride_id) !== String(r.id)); state.view = null; shell(); window.scrollTo(0, state.scroll || 0);
-      };
-    };
+    bindActivity(root, r);
     return;
   }
   if (state.view?.type === 'new') { root.innerHTML = newView(d.bikes, d.wheelsets, d.links, d.rides, today, state.view.form); tabbar(); bindNew(); return; }
@@ -177,8 +183,28 @@ async function shell() {
     root.querySelector('#fb').onchange = (e) => { state.fb = e.target.value; upd(); };
     root.querySelector('#fo').onchange = (e) => { state.fo = e.target.value; upd(); };
     let t; root.querySelector('#fq').oninput = (e) => { state.q = e.target.value; clearTimeout(t); t = setTimeout(upd, 150); };
+    const wide = matchMedia('(min-width:1000px)').matches;
+    if (wide) {
+      root.classList.add('md');
+      const pane = document.createElement('div'); pane.id = 'rd'; pane.innerHTML = '<div class="empty">Fahrt links auswählen</div>'; root.append(pane);
+      const show = (id) => {
+        const r = d.rides.find((x) => x.id === String(id)); if (!r) return;
+        pane.innerHTML = activityView(r, d.bikes, d.wheelsets); bindActivity(pane, r);
+        rl.querySelectorAll('[data-ride]').forEach((x) => x.classList.toggle('sel', x.dataset.ride === String(id)));
+      };
+      const bind2 = () => rl.querySelectorAll('[data-ride]').forEach((b) => { b.onclick = () => show(b.dataset.ride); });
+      bind2();
+      const upd0 = upd; const upd2 = () => { upd0(); bind2(); };
+      root.querySelector('#fy').onchange = (e) => { state.fy = e.target.value; upd2(); };
+      root.querySelector('#fb').onchange = (e) => { state.fb = e.target.value; upd2(); };
+      root.querySelector('#fo').onchange = (e) => { state.fo = e.target.value; upd2(); };
+      let t2; root.querySelector('#fq').oninput = (e) => { state.q = e.target.value; clearTimeout(t2); t2 = setTimeout(upd2, 150); };
+      const first = rl.querySelector('[data-ride]'); if (first) show(first.dataset.ride);
+      return;
+    }
     bind(); return;
   }
+  root.classList.remove('md');
   root.innerHTML = state.tab === 'uebersicht' ? overviewView(d.rides, d.bikes, state.year, today, { goal: state.settings.goal, cmp: state.cmp })
     : bikesView(d.rides, d.bikes, d.wheelsets, d.links, d.changes, state.bike, lim, today);
   tabbar();
