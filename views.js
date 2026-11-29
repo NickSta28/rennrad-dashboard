@@ -117,7 +117,7 @@ export function bikesView(rides, bikes, wheelsets, links, changes, sel, limits, 
   <div class="card"><div class="row"><h2>Verschleiß</h2><button class="link" data-open-settings>Grenzen ändern</button></div>${wearRows.length ? wearRows.map((w) => { const l = LV[w.lvl]; const P = PARTS[w.part];
     return `<div class="wear"><img src="${P[1]}" alt="" width="48" height="48"><div class="wb"><div class="row"><span class="wn">${P[0]}${w.owner ? ` <em>${esc(w.owner)}</em>` : ''}</span><span class="chip" style="background:${l[1]};color:${l[0]}">${l[2]}</span></div>
       <div class="bar thin"><i style="width:${w.pct}%;background:${l[0]}"></i><b style="left:${w.yellow / w.red * 100}%"></b></div>
-      <div class="row sub"><span>${de(w.km)} km seit ${dmy(w.since)}${w.fromFirstRide ? ' (erste Fahrt)' : ''}</span><span>gelb ${de(w.yellow)} · rot ${de(w.red)}</span></div></div></div>`; }).join('') : '<div class="sub">Keine Daten.</div>'}</div>`;
+      <div class="row sub"><span>${de(w.km)} km seit ${dmy(w.since)}${w.fromFirstRide ? ' (erste Fahrt)' : ''}</span><span>gelb ${de(w.yellow)} · rot ${de(w.red)}</span></div></div></div>`; }).join('') : '<div class="sub">Keine Daten.</div>'}<button type="button" class="ghostbtn" data-open-changes="${bike.id}">Wechsel-Protokoll</button></div>`;
 }
 
 export function ridesList(rides, bikes, year, q) {
@@ -152,7 +152,7 @@ export function activityView(r, bikes, wheelsets) {
   ${r.beschreibung ? `<div class="card"><div class="sub">Beschreibung</div><p class="desc">${esc(r.beschreibung)}</p></div>` : ''}
   ${r.strava_activity_id ? `<div class="card list">${row('Strava-ID', r.strava_activity_id)}</div>` : ''}
   ${r.strava_activity_id ? `<a class="linkbtn" href="https://www.strava.com/activities/${r.strava_activity_id}" target="_blank" rel="noopener">In Strava öffnen</a>` : ''}
-  <div id="delbox"><button type="button" class="dangerbtn" id="del">Aktivität löschen</button></div>`;
+  <button type="button" class="ghostbtn" id="edit">Bearbeiten</button><div id="delbox"><button type="button" class="dangerbtn" id="del">Aktivität löschen</button></div>`;
 }
 
 export function settingsSheet(accent, limits, goal) {
@@ -171,23 +171,43 @@ export function settingsSheet(accent, limits, goal) {
 }
 
 export function newView(bikes, wheelsets, links, rides, today, form = {}) {
-  const act = bikes.filter((b) => b.status === 'aktiv'); const sel = form.bike || act[0]?.id;
+  const e = form.edit || null;
+  const act = e ? bikes : bikes.filter((b) => b.status === 'aktiv'); const sel = e ? e.bike_id : (form.bike || act[0]?.id);
+  const nv = (k) => (e && e[k] != null ? String(e[k]).replace('.', ',') : '');
+  const tv = (k) => (e && e[k] ? hm(e[k]) : '');
   const wsFor = (bid) => links.filter((l) => same(l.bike_id, bid)).map((l) => wheelsets.find((w) => same(w.id, l.wheelset_id))).filter(Boolean);
   const fld = (id, lab, ph, mode = 'text', unit = '', span = '', v = '') => `<div class="fld" style="${span}"><label for="${id}">${lab}</label><div class="inp"><input id="${id}" ${mode === 'wheel' ? 'readonly data-wheel inputmode="none"' : `inputmode="${mode}"`} placeholder="${ph}" value="${esc(v)}" autocomplete="off"><span>${unit}</span></div></div>`;
   const opt = '<span class="opt">optional</span>';
   const chips = (key, list, selId) => `<div class="chiprow" data-group="${key}">${list.map((c) => `<button type="button" class="chipbtn${same(c.id, selId) ? ' on' : ''}" data-v="${esc(c.id)}">${esc(c.label)}</button>`).join('')}</div>`;
   const today10 = today.toISOString().slice(0, 10);
   const chg = Object.entries(PARTS).map(([k, [n, img]]) => `<button type="button" class="chg" data-chg="${k}"><img src="${img}" alt="" width="28" height="28"><span>${n}<em>${k === 'ritzel' || k === 'reifen' ? 'am Laufradsatz' : 'am Rad'}</em></span><i class="ck" aria-hidden="true">✓</i></button>`).join('');
-  return `<div class="top"><button class="rb" id="back" aria-label="Zurück">${svg('back', 18, 2.2)}</button><div class="grow"><div class="sub">Neue Aktivität</div><h1 class="small">Fahrt erfassen</h1></div></div>
+  return `<div class="top"><button class="rb" id="back" aria-label="Zurück">${svg('back', 18, 2.2)}</button><div class="grow"><div class="sub">${e ? 'Aktivität' : 'Neue Aktivität'}</div><h1 class="small">${e ? 'Fahrt bearbeiten' : 'Fahrt erfassen'}</h1></div></div>
   <div id="saved"></div>
-  <button type="button" class="ghostbtn" id="copylast">Letzte Fahrt kopieren</button>
-  <div class="card"><h2>Pflichtangaben</h2><div class="g2"><div class="fld"><label for="f-date">Datum</label><div class="inp"><input id="f-date" type="date" value="${today10}"></div></div>${fld('f-km', 'Kilometer', '0,0', 'decimal', 'km')}</div></div>
-  <div class="card"><h2>Rad &amp; Laufradsatz</h2><div class="sub">Rad</div>${chips('bike', act, sel)}<div class="sub">Laufradsatz</div><div id="wsbox">${chips('ws', wsFor(sel).map((w) => ({ id: w.id, label: w.name })), form.ws)}</div>
-    <div class="g2">${fld('f-place', 'Ort', 'z. B. München')}</div><div class="sub">Art</div>${chips('art', ['Training', 'Rennen', 'virtuell'].map((a) => ({ id: a, label: a })), form.art || 'Training')}</div>
-  <button type="button" class="ghostbtn tint" id="more" aria-expanded="false">Details &amp; Messwerte ▾</button>
-  <div id="morebox" hidden>
-    <div class="card"><h2>Details ${opt}</h2><div class="g2">${fld('f-name', 'Name', 'Fahrtname', 'text', '', 'grid-column:1/-1')}${fld('f-time', 'Uhrzeit', 'hh:mm', 'wheel', 'Uhr')}${fld('f-hm', 'Höhenmeter', '0', 'numeric', 'hm')}${fld('f-fz', 'Fahrtzeit', 'h:mm:ss', 'wheel', '')}${fld('f-gz', 'Gesamtzeit', 'h:mm:ss', 'wheel', '')}${fld('f-avg', 'Ø Tempo', 'automatisch', 'decimal', 'km/h')}${fld('f-mx', 'Max. Tempo', '0,0', 'decimal', 'km/h')}${fld('f-pw', 'Ø Leistung', '0', 'numeric', 'W')}</div>${fld('f-desc', 'Beschreibung', 'Notizen zur Fahrt')}</div>
-    <div class="card"><h2>Messwerte ${opt}</h2><div class="g2">${fld('f-hra', 'Ø Puls', '–', 'numeric', 'bpm')}${fld('f-hrm', 'Max. Puls', '–', 'numeric', 'bpm')}${fld('f-cada', 'Ø Trittfrequenz', '–', 'numeric', 'rpm')}${fld('f-cadm', 'Max. Trittfrequenz', '–', 'numeric', 'rpm')}${fld('f-tmp', 'Temperatur', '–', 'decimal', '°C')}${fld('f-np', 'Gewichtete Leistung', '–', 'numeric', 'W')}</div></div></div>
-  <div class="card"><h2>Teile gewechselt?</h2><div class="sub">Setzt den Zähler des Teils ab dieser Fahrt auf 0 km.</div><div class="g2">${chg}</div></div>
-  <div id="err"></div><button type="button" id="save" class="savebtn">Fahrt speichern</button>`;
+  ${e ? '' : '<button type="button" class="ghostbtn" id="copylast">Letzte Fahrt kopieren</button>'}
+  <div class="card"><h2>Pflichtangaben</h2><div class="g2"><div class="fld"><label for="f-date">Datum</label><div class="inp"><input id="f-date" type="date" value="${e ? e.datum : today10}"></div></div>${fld('f-km', 'Kilometer', '0,0', 'decimal', 'km', '', nv('km'))}</div></div>
+  <div class="card"><h2>Rad &amp; Laufradsatz</h2><div class="sub">Rad</div>${chips('bike', act, sel)}<div class="sub">Laufradsatz</div><div id="wsbox">${chips('ws', wsFor(sel).map((w) => ({ id: w.id, label: w.name })), e ? e.wheelset_id : form.ws)}</div>
+    <div class="g2">${fld('f-place', 'Ort', 'z. B. München', 'text', '', '', e?.ort || '')}</div><div class="sub">Art</div>${chips('art', ['Training', 'Rennen', 'virtuell'].map((a) => ({ id: a, label: a })), e ? e.art : (form.art || 'Training'))}</div>
+  <button type="button" class="ghostbtn tint" id="more" aria-expanded="${e ? 'true' : 'false'}">Details &amp; Messwerte ▾</button>
+  <div id="morebox"${e ? '' : ' hidden'}>
+    <div class="card"><h2>Details ${opt}</h2><div class="g2">${fld('f-name', 'Name', 'Fahrtname', 'text', '', 'grid-column:1/-1', e?.name || '')}${fld('f-time', 'Uhrzeit', 'hh:mm', 'wheel', 'Uhr', '', e?.uhrzeit ? e.uhrzeit.slice(0, 5) : '')}${fld('f-hm', 'Höhenmeter', '0', 'numeric', 'hm', '', nv('elevation_m'))}${fld('f-fz', 'Fahrtzeit', 'h:mm:ss', 'wheel', '', '', tv('ride_time_s'))}${fld('f-gz', 'Gesamtzeit', 'h:mm:ss', 'wheel', '', '', tv('total_time_s'))}${fld('f-avg', 'Ø Tempo', 'automatisch', 'decimal', 'km/h', '', nv('avg_speed'))}${fld('f-mx', 'Max. Tempo', '0,0', 'decimal', 'km/h', '', nv('max_speed'))}${fld('f-pw', 'Ø Leistung', '0', 'numeric', 'W', '', nv('avg_power'))}</div>${fld('f-desc', 'Beschreibung', 'Notizen zur Fahrt', 'text', '', '', e?.beschreibung || '')}</div>
+    <div class="card"><h2>Messwerte ${opt}</h2><div class="g2">${fld('f-hra', 'Ø Puls', '–', 'numeric', 'bpm', '', nv('avg_hr'))}${fld('f-hrm', 'Max. Puls', '–', 'numeric', 'bpm', '', nv('max_hr'))}${fld('f-cada', 'Ø Trittfrequenz', '–', 'numeric', 'rpm', '', nv('avg_cadence'))}${fld('f-cadm', 'Max. Trittfrequenz', '–', 'numeric', 'rpm', '', nv('max_cadence'))}${fld('f-tmp', 'Temperatur', '–', 'decimal', '°C', '', nv('avg_temp'))}${fld('f-np', 'Gewichtete Leistung', '–', 'numeric', 'W', '', nv('norm_power'))}</div></div></div>
+  ${e ? '<div class="sub">Teilewechsel änderst du im Wechsel-Protokoll auf der Räder-Seite.</div>' : ''}${e ? '<div hidden>' : ''}<div class="card"><h2>Teile gewechselt?</h2><div class="sub">Setzt den Zähler des Teils ab dieser Fahrt auf 0 km.</div><div class="g2">${chg}</div></div>${e ? '</div>' : ''}
+  <div id="err"></div><button type="button" id="save" class="savebtn">${e ? 'Änderungen speichern' : 'Fahrt speichern'}</button>`;
+}
+
+const PN = { kette: 'Kette', ritzel: 'Ritzel', reifen: 'Reifen', bremsscheibe: 'Bremsscheibe' };
+export function changesSheet(bike, wheelsets, links, changes, today, draft = {}) {
+  const wss = links.filter((l) => same(l.bike_id, bike.id)).map((l) => wheelsets.find((w) => same(w.id, l.wheelset_id))).filter(Boolean);
+  const ids = new Set(wss.map((w) => String(w.id)));
+  const list = changes.filter((c) => (c.bike_id && same(c.bike_id, bike.id)) || (c.wheelset_id && ids.has(String(c.wheelset_id)))).sort((a, b) => b.datum.localeCompare(a.datum) || b.id - a.id);
+  const part = draft.part || 'kette'; const needWs = part === 'ritzel' || part === 'reifen';
+  return `<div class="sheet" role="dialog" aria-label="Wechsel-Protokoll"><div class="row"><h2 class="sh">Wechsel · ${esc(bike.label)}</h2><button class="link big" id="shdone">Fertig</button></div>
+  <h3>Wechsel nachtragen</h3>
+  <div class="chiprow" data-group="cpart">${Object.entries(PN).map(([k, n]) => `<button type="button" class="chipbtn${k === part ? ' on' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
+  ${needWs ? `<div class="sub">Laufradsatz</div><div class="chiprow" data-group="cws">${wss.map((w, i) => `<button type="button" class="chipbtn${(draft.ws ? same(draft.ws, w.id) : i === 0) ? ' on' : ''}" data-v="${esc(w.id)}">${esc(w.name)}</button>`).join('') || '<span class="sub">Keine Laufräder zugeordnet</span>'}</div>` : ''}
+  <div class="fld"><label for="c-date">Datum des Wechsels</label><div class="inp"><input id="c-date" type="date" value="${draft.date || today.toISOString().slice(0, 10)}"></div></div>
+  <div class="sub">Der Zähler startet ab diesem Datum bei 0 km (Fahrten am Wechseltag zählen für das neue Teil).</div>
+  <button type="button" id="c-add" class="savebtn">Wechsel eintragen</button><div id="c-err"></div>
+  <h3>Bisherige Wechsel</h3>
+  ${list.length ? list.map((c) => `<div class="kv"><span>${dmy(c.datum)} · ${PN[c.part]}${c.wheelset_id ? ' <em>' + esc(wheelsets.find((w) => same(w.id, c.wheelset_id))?.name || '') + '</em>' : ''}${c.note ? ' <em>(' + esc(c.note) + ')</em>' : ''}</span><button type="button" class="link" data-cdel="${c.id}">Löschen</button></div>`).join('') : '<div class="sub">Noch keine Wechsel eingetragen. Dann zählt der Verschleiß ab der ersten Fahrt.</div>'}</div>`;
 }

@@ -1,11 +1,11 @@
-import { exportSet } from './export.js?v=13';
-import { openWheel } from './wheel.js?v=13';
+import { exportSet } from './export.js?v=14';
+import { openWheel } from './wheel.js?v=14';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=13';
-import { parseRows, summary, runImport } from './import.js?v=13';
-import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, newView, de as _de } from './views.js?v=13';
-import { years, DEFAULT_LIMITS } from './compute.js?v=13';
-import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=13';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=14';
+import { parseRows, summary, runImport } from './import.js?v=14';
+import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, changesSheet, newView, de as _de } from './views.js?v=14';
+import { years, DEFAULT_LIMITS } from './compute.js?v=14';
+import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=14';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const root = document.getElementById('app');
@@ -46,7 +46,7 @@ async function stats() {
 }
 
 async function dataView() {
-  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 29.11.-13</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
+  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 29.11.-14</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
   <div class="card"><h2>Datenstand</h2><div id="st" class="sub">Wird geladen …</div></div>
   <div class="card"><h2>Rohdatei importieren</h2>
     <div class="sub">Die Datei wird nur in deinem Browser gelesen und unter deinem Login gespeichert.</div>
@@ -137,6 +137,7 @@ async function shell() {
     if (!r) { state.view = null; return shell(); }
     root.innerHTML = activityView(r, d.bikes, d.wheelsets); tabbar();
     root.querySelector('#back').onclick = closeView;
+    root.querySelector('#edit').onclick = () => { state.view = { type: 'new', form: { edit: r }, from: r.id }; shell(); window.scrollTo(0, 0); };
     const box = root.querySelector('#delbox');
     box.querySelector('#del').onclick = () => {
       box.innerHTML = `<div class="delask" role="alert">Diese Aktivität endgültig löschen?<div class="btnrow"><button type="button" class="dangerbtn" id="del-yes">Ja, löschen</button><button type="button" class="ghost" id="del-no">Abbrechen</button></div><div id="del-err"></div></div>`;
@@ -166,6 +167,7 @@ async function shell() {
   tabbar();
   root.querySelector('#set').onclick = openSettings; root.querySelector('#plus').onclick = openNew;
   root.querySelectorAll('[data-open-settings]').forEach((b) => { b.onclick = openSettings; });
+  root.querySelectorAll('[data-open-changes]').forEach((b) => { b.onclick = () => openChanges(b.dataset.openChanges); });
   const cf = root.querySelector('#cmp-from'), ct = root.querySelector('#cmp-to');
   if (cf && ct) { const chg = () => { const y = window.scrollY; state.cmp = { from: +cf.value, to: +ct.value }; shell().then(() => window.scrollTo(0, y)); }; cf.onchange = chg; ct.onchange = chg; }
   const yr = root.querySelector('#yr'); if (yr) yr.onchange = () => { const y = window.scrollY; state.year = +yr.value; shell().then(() => window.scrollTo(0, y)); };
@@ -193,11 +195,44 @@ function openSettings() {
   draw();
 }
 
+function openChanges(bikeId) {
+  document.getElementById('sheetwrap')?.remove();
+  const wrap = document.createElement('div'); wrap.id = 'sheetwrap'; document.body.append(wrap);
+  const d = state.db; const bike = d.bikes.find((b) => String(b.id) === String(bikeId)); let draft = {};
+  const draw = () => {
+    wrap.innerHTML = `<div class="scrim" id="scrim"></div>` + changesSheet(bike, d.wheelsets, d.links, d.changes, new Date(), draft);
+    const close = () => { wrap.remove(); shell(); };
+    wrap.querySelector('#scrim').onclick = close; wrap.querySelector('#shdone').onclick = close;
+    const keep = () => ({ part: wrap.querySelector('[data-group=cpart] .on')?.dataset.v || 'kette', ws: wrap.querySelector('[data-group=cws] .on')?.dataset.v, date: wrap.querySelector('#c-date').value });
+    wrap.querySelectorAll('[data-group=cpart] .chipbtn').forEach((b) => { b.onclick = () => { draft = { ...keep(), part: b.dataset.v }; draw(); }; });
+    wrap.querySelectorAll('[data-group=cws] .chipbtn').forEach((b) => { b.onclick = () => { draft = { ...keep(), ws: b.dataset.v }; draw(); }; });
+    wrap.querySelector('#c-add').onclick = async (ev) => {
+      const k = keep(); const err = wrap.querySelector('#c-err'); const needWs = k.part === 'ritzel' || k.part === 'reifen';
+      if (!k.date) { err.innerHTML = '<div class="err">Bitte ein Datum angeben.</div>'; return; }
+      if (needWs && !k.ws) { err.innerHTML = '<div class="err">Bitte einen Laufradsatz wählen.</div>'; return; }
+      ev.target.disabled = true;
+      const row = { part: k.part, datum: k.date, note: 'nachgetragen', ...(needWs ? { wheelset_id: Number(k.ws) } : { bike_id: Number(bike.id) }) };
+      const { data, error } = await sb.schema('rad').from('component_changes').insert(row).select().single();
+      if (error) { err.innerHTML = `<div class="err">Speichern fehlgeschlagen: ${esc(error.message)}</div>`; ev.target.disabled = false; return; }
+      d.changes.push({ ...data, id: S(data.id), bike_id: S(data.bike_id), wheelset_id: S(data.wheelset_id), ride_id: S(data.ride_id) }); draft = {}; draw();
+    };
+    wrap.querySelectorAll('[data-cdel]').forEach((b) => { b.onclick = async () => {
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Wirklich löschen?'; return; }
+      b.disabled = true;
+      const { error } = await sb.schema('rad').from('component_changes').delete().eq('id', Number(b.dataset.cdel));
+      if (error) { wrap.querySelector('#c-err').innerHTML = `<div class="err">Löschen fehlgeschlagen: ${esc(error.message)}</div>`; b.disabled = false; return; }
+      d.changes = d.changes.filter((c) => String(c.id) !== b.dataset.cdel); draw();
+    }; });
+  };
+  draw();
+}
+
 function openNew() { state.scroll = window.scrollY; state.view = { type: 'new', form: {} }; shell(); window.scrollTo(0, 0); }
 
 const num = (v) => { const x = parseFloat(String(v ?? '').trim().replace(',', '.')); return Number.isFinite(x) && x > 0 ? x : null; };
 const dur = (v) => { const m = String(v ?? '').trim().match(/^(\d+):(\d{2})(?::(\d{2}))?$/); return m ? +m[1] * 3600 + +m[2] * 60 + +(m[3] || 0) : null; };
 function bindNew() {
+  const edit = state.view.form?.edit || null;
   const d = state.db; const q = (s) => root.querySelector(s); const val = (id) => q('#' + id).value;
   const pick = (grp) => q(`[data-group="${grp}"] .chipbtn.on`)?.dataset.v ?? null;
   const wsFor = (bid) => d.links.filter((l) => l.bike_id === bid).map((l) => d.wheelsets.find((w) => w.id === l.wheelset_id)).filter(Boolean);
@@ -208,7 +243,7 @@ function bindNew() {
     box.innerHTML = `<div class="chiprow" data-group="ws">${list.map((w) => `<button type="button" class="chipbtn${w.id === sel ? ' on' : ''}" data-v="${esc(w.id)}">${esc(w.name)}</button>`).join('') || '<span class="sub">Keine Laufräder zugeordnet</span>'}</div>`;
     box.querySelectorAll('.chipbtn').forEach((b) => { b.onclick = () => exclusive(b); });
   };
-  q('#back').onclick = closeView;
+  q('#back').onclick = edit ? () => openRide(edit.id) : closeView;
   root.querySelectorAll('[data-wheel]').forEach((inp) => {
     const isTime = inp.id === 'f-time';
     const cols = isTime ? [{ label: 'Std', n: 24, pad: 2 }, { label: 'Min', n: 60, pad: 2 }] : [{ label: 'Std', n: 24 }, { label: 'Min', n: 60, pad: 2 }, { label: 'Sek', n: 60, pad: 2 }];
@@ -223,10 +258,10 @@ function bindNew() {
   root.querySelectorAll('[data-group="art"] .chipbtn').forEach((b) => { b.onclick = () => exclusive(b); });
   root.querySelectorAll('[data-group="bike"] .chipbtn').forEach((b) => { b.onclick = () => { exclusive(b); drawWs(b.dataset.v, lastRide(b.dataset.v)?.wheelset_id); }; });
   root.querySelectorAll('[data-group="ws"] .chipbtn').forEach((b) => { b.onclick = () => exclusive(b); });
-  if (pick('bike') && !pick('ws')) drawWs(pick('bike'), lastRide(pick('bike'))?.wheelset_id);
+  if (!edit && pick('bike') && !pick('ws')) drawWs(pick('bike'), lastRide(pick('bike'))?.wheelset_id);
   root.querySelectorAll('.chg').forEach((b) => { b.onclick = () => b.classList.toggle('on'); });
   q('#more').onclick = () => { const box = q('#morebox'); box.hidden = !box.hidden; q('#more').setAttribute('aria-expanded', String(!box.hidden)); };
-  q('#copylast').onclick = () => {
+  if (q('#copylast')) q('#copylast').onclick = () => {
     const r = lastRide(); if (!r) return;
     const b = q(`[data-group="bike"] [data-v="${r.bike_id}"]`); if (b) { exclusive(b); drawWs(r.bike_id, r.wheelset_id); }
     const a = q(`[data-group="art"] [data-v="${r.art}"]`); if (a) exclusive(a);
@@ -239,7 +274,7 @@ function bindNew() {
     if (!datum) return fail('Bitte ein Datum angeben.');
     if (!km) return fail('Bitte die Kilometer angeben (größer als 0).');
     if (!bike) return fail('Bitte ein Rad wählen.');
-    const chg = [...root.querySelectorAll('.chg.on')].map((b) => b.dataset.chg);
+    const chg = edit ? [] : [...root.querySelectorAll('.chg.on')].map((b) => b.dataset.chg);
     if (chg.some((p) => (p === 'ritzel' || p === 'reifen')) && !ws) return fail('Für Ritzel oder Reifen bitte einen Laufradsatz wählen.');
     const fz = dur(val('f-fz')); let avg = num(val('f-avg')); if (!avg && fz) avg = Math.round(km / (fz / 3600) * 10) / 10;
     const t = val('f-time').trim(); const time = /^\d{1,2}:\d{2}/.test(t) ? t.padStart(5, '0').slice(0, 5) + ':00' : null;
@@ -247,6 +282,13 @@ function bindNew() {
       total_time_s: dur(val('f-gz')), ride_time_s: fz, avg_speed: avg, max_speed: num(val('f-mx')), avg_power: num(val('f-pw')), norm_power: num(val('f-np')), elevation_m: num(val('f-hm')),
       avg_hr: num(val('f-hra')), max_hr: num(val('f-hrm')), avg_cadence: num(val('f-cada')), max_cadence: num(val('f-cadm')), avg_temp: num(val('f-tmp')), beschreibung: val('f-desc').trim() || null };
     const btn = q('#save'); btn.disabled = true; btn.textContent = 'Wird gespeichert …';
+    if (edit) {
+      const { data: upd, error: e3 } = await sb.schema('rad').from('rides').update(row).eq('id', Number(edit.id)).select().single();
+      if (e3) { btn.disabled = false; btn.textContent = 'Änderungen speichern'; return fail('Speichern fehlgeschlagen: ' + e3.message); }
+      upd.id = S(upd.id); upd.bike_id = S(upd.bike_id); upd.wheelset_id = S(upd.wheelset_id);
+      const i = d.rides.findIndex((x) => x.id === upd.id); if (i >= 0) d.rides[i] = upd; else d.rides.push(upd);
+      return openRide(upd.id);
+    }
     const { data: ins, error } = await sb.schema('rad').from('rides').insert(row).select().single();
     if (error) { btn.disabled = false; btn.textContent = 'Fahrt speichern'; return fail('Speichern fehlgeschlagen: ' + error.message); }
     let chgTxt = '';
