@@ -120,9 +120,9 @@ export function bikesView(rides, bikes, wheelsets, links, changes, sel, limits, 
       <div class="row sub"><span>${de(w.km)} km seit ${dmy(w.since)}${w.fromFirstRide ? ' (erste Fahrt)' : ''}</span><span>gelb ${de(w.yellow)} · rot ${de(w.red)}</span></div></div></div>`; }).join('') : '<div class="sub">Keine Daten.</div>'}<button type="button" class="ghostbtn" data-open-changes="${bike.id}">Wechsel-Protokoll</button></div>`;
 }
 
-export function ridesList(rides, bikes, year, q) {
+export function ridesList(rides, bikes, year, q, bikeId = 'alle', ort = 'alle') {
   const s = (q || '').trim().toLowerCase();
-  let list = rides.filter((r) => (year === 'alle' || String(r.datum.slice(0, 4)) === String(year)) && (!s || [r.name, r.ort, bikes.find((b) => same(b.id, r.bike_id))?.label, r.datum, dmy(r.datum)].some((x) => String(x || '').toLowerCase().includes(s))));
+  let list = rides.filter((r) => (year === 'alle' || String(r.datum.slice(0, 4)) === String(year)) && (bikeId === 'alle' || same(r.bike_id, bikeId)) && (ort === 'alle' || (r.ort || '') === ort) && (!s || [r.name, r.ort, bikes.find((b) => same(b.id, r.bike_id))?.label, r.datum, dmy(r.datum)].some((x) => String(x || '').toLowerCase().includes(s))));
   list.sort((a, b) => (b.datum + (b.uhrzeit || '')).localeCompare(a.datum + (a.uhrzeit || '')));
   const total = list.length; const km = list.reduce((t, r) => t + Number(r.km || 0), 0); list = list.slice(0, 250);
   let last = ''; const rows = list.map((r) => { const m = r.datum.slice(0, 7); const hd = m !== last ? `<div class="mh">${MONL[+m.slice(5) - 1]} ${m.slice(0, 4)}</div>` : ''; last = m;
@@ -130,10 +130,13 @@ export function ridesList(rides, bikes, year, q) {
   return `<div class="sub" role="status">${de(total)} Fahrten · ${de(km)} km${total > 250 ? ' · es werden die neuesten 250 gezeigt, bitte Filter oder Suche eingrenzen' : ''}</div>${rows || '<div class="card">Keine Fahrten gefunden.</div>'}`;
 }
 
-export function ridesView(rides, bikes, year, q, today) {
+export function ridesView(rides, bikes, year, q, today, bikeId = 'alle', ort = 'alle') {
   const yrs = years(rides);
+  const cnt = {}; rides.forEach((r) => { if (r.ort) cnt[r.ort] = (cnt[r.ort] || 0) + 1; }); const orte = Object.keys(cnt).sort((a, b) => a.localeCompare(b, 'de'));
   return header('Fahrten', today) + `<div class="filter"><select id="fy" aria-label="Jahr"><option value="alle"${year === 'alle' ? ' selected' : ''}>Alle Jahre</option>${yrs.map((y) => `<option${String(y) === String(year) ? ' selected' : ''}>${y}</option>`).join('')}</select>
-    <input id="fq" type="search" inputmode="search" placeholder="Suchen: Name, Ort, Rad, Datum" value="${esc(q || '')}" autocomplete="off" aria-label="Fahrten suchen"></div><div id="rl" class="card list2">${ridesList(rides, bikes, year, q)}</div>`;
+    <select id="fb" aria-label="Rad"><option value="alle">Alle Räder</option>${bikes.map((b) => `<option value="${esc(b.id)}"${same(b.id, bikeId) ? ' selected' : ''}>${esc(b.label)}</option>`).join('')}</select>
+    <select id="fo" aria-label="Ort"><option value="alle">Alle Orte</option>${orte.map((o) => `<option${o === ort ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>
+    <input id="fq" type="search" inputmode="search" placeholder="Suchen: Name, Ort, Rad, Datum" value="${esc(q || '')}" autocomplete="off" aria-label="Fahrten suchen"></div><div id="rl" class="card list2">${ridesList(rides, bikes, year, q, bikeId, ort)}</div>`;
 }
 
 export function activityView(r, bikes, wheelsets) {
@@ -212,4 +215,16 @@ export function changesSheet(bike, wheelsets, links, changes, today, draft = {})
   <button type="button" id="c-add" class="savebtn">Wechsel eintragen</button><div id="c-err"></div>
   <h3>Bisherige Wechsel</h3>
   ${list.length ? list.map((c) => `<div class="kv"><span>${dmy(c.datum)} · ${PN[c.part]}${c.wheelset_id ? ' <em>' + esc(wheelsets.find((w) => same(w.id, c.wheelset_id))?.name || '') + '</em>' : ''}${c.note ? ' <em>(' + esc(c.note) + ')</em>' : ''}</span><button type="button" class="link" data-cdel="${c.id}">Löschen</button></div>`).join('') : '<div class="sub">Noch keine Wechsel eingetragen. Dann zählt der Verschleiß ab der ersten Fahrt.</div>'}</div>`;
+}
+
+const dur2 = (s) => hm(s);
+export function trophyView(rides, bikes, today) {
+  const top = (list, key) => list.filter((r) => Number(r[key]) > 0).sort((a, b) => Number(b[key]) - Number(a[key])).slice(0, 5);
+  const card = (title, list, fmt) => `<div class="card"><h2>${title}</h2>${list.map((r, i) => `<button type="button" class="ride trow" data-ride="${r.id}"><span class="rank">${i + 1}</span><div><b>${esc(r.name || 'Fahrt')}</b><span>${dmy(r.datum)} · ${esc(bikes.find((b) => same(b.id, r.bike_id))?.label || '')}</span></div><div class="rk"><b>${fmt(r)}</b>${svg('next', 16, 2)}</div></button>`).join('') || '<div class="sub">Keine Daten.</div>'}</div>`;
+  return header('Trophäen', today) + `<div class="sub">Top 5 aller Zeiten. Virtuelle Fahrten zählen nur bei Länge, Zeit und Höhenmetern.</div>
+  ${card('Längste Fahrten', top(rides, 'km'), (r) => de(r.km, 1) + ' km')}
+  ${card('Längste Fahrtzeit', top(rides, 'ride_time_s'), (r) => dur2(r.ride_time_s))}
+  ${card('Meiste Höhenmeter', top(rides, 'elevation_m'), (r) => de(r.elevation_m) + ' hm')}
+  ${card('Schnellste Fahrten (Training)', top(rides.filter((r) => r.art === 'Training'), 'avg_speed'), (r) => de(r.avg_speed, 1) + ' km/h')}
+  ${card('Schnellste Fahrten (inkl. Rennen)', top(rides.filter((r) => r.art !== 'virtuell'), 'avg_speed'), (r) => de(r.avg_speed, 1) + ' km/h')}`;
 }

@@ -1,12 +1,12 @@
-import { openManage } from './manage.js?v=15';
-import { exportSet } from './export.js?v=15';
-import { openWheel } from './wheel.js?v=15';
+import { openManage } from './manage.js?v=16';
+import { exportSet } from './export.js?v=16';
+import { openWheel } from './wheel.js?v=16';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=15';
-import { parseRows, summary, runImport } from './import.js?v=15';
-import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, changesSheet, newView, de as _de } from './views.js?v=15';
-import { years, DEFAULT_LIMITS } from './compute.js?v=15';
-import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=15';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=16';
+import { parseRows, summary, runImport } from './import.js?v=16';
+import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, changesSheet, newView, trophyView, de as _de } from './views.js?v=16';
+import { years, DEFAULT_LIMITS } from './compute.js?v=16';
+import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=16';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const root = document.getElementById('app');
@@ -47,7 +47,7 @@ async function stats() {
 }
 
 async function dataView() {
-  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 29.11.-15</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
+  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 29.11.-16</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
   <div class="card"><h2>Datenstand</h2><div id="st" class="sub">Wird geladen …</div></div>
   <div class="card"><h2>Rohdatei importieren</h2>
     <div class="sub">Die Datei wird nur in deinem Browser gelesen und unter deinem Login gespeichert.</div>
@@ -114,7 +114,7 @@ function persistSettings() {
   }, 500);
 }
 
-const TABS = [['uebersicht', 'Übersicht'], ['raeder', 'Räder'], ['fahrten', 'Fahrten'], ['daten', 'Daten']];
+const TABS = [['uebersicht', 'Übersicht'], ['raeder', 'Räder'], ['jahre', 'Jahre'], ['fahrten', 'Fahrten'], ['daten', 'Daten']];
 function tabbar() {
   document.querySelector('nav')?.remove();
   const n = document.createElement('nav'); n.setAttribute('aria-label', 'Hauptmenü');
@@ -154,12 +154,20 @@ async function shell() {
   }
   if (state.view?.type === 'new') { root.innerHTML = newView(d.bikes, d.wheelsets, d.links, d.rides, today, state.view.form); tabbar(); bindNew(); return; }
   const yrs = years(d.rides); if (!state.year) state.year = yrs[0] || today.getFullYear();
+  if (state.tab === 'jahre') {
+    root.innerHTML = trophyView(d.rides, d.bikes, today); tabbar();
+    root.querySelector('#set').onclick = openSettings; root.querySelector('#plus').onclick = openNew;
+    root.querySelectorAll('[data-ride]').forEach((b) => { b.onclick = () => openRide(b.dataset.ride); });
+    return;
+  }
   if (state.tab === 'fahrten') {
-    root.innerHTML = ridesView(d.rides, d.bikes, state.fy, state.q, today); tabbar();
+    root.innerHTML = ridesView(d.rides, d.bikes, state.fy, state.q, today, state.fb || 'alle', state.fo || 'alle'); tabbar();
     root.querySelector('#set').onclick = openSettings; root.querySelector('#plus').onclick = openNew;
     const rl = root.querySelector('#rl'); const bind = () => rl.querySelectorAll('[data-ride]').forEach((b) => { b.onclick = () => openRide(b.dataset.ride); });
-    const upd = () => { rl.innerHTML = ridesList(d.rides, d.bikes, state.fy, state.q); bind(); };
+    const upd = () => { rl.innerHTML = ridesList(d.rides, d.bikes, state.fy, state.q, state.fb || 'alle', state.fo || 'alle'); bind(); };
     root.querySelector('#fy').onchange = (e) => { state.fy = e.target.value; upd(); };
+    root.querySelector('#fb').onchange = (e) => { state.fb = e.target.value; upd(); };
+    root.querySelector('#fo').onchange = (e) => { state.fo = e.target.value; upd(); };
     let t; root.querySelector('#fq').oninput = (e) => { state.q = e.target.value; clearTimeout(t); t = setTimeout(upd, 150); };
     bind(); return;
   }

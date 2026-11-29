@@ -156,3 +156,5 @@ nav button{font-size:13px;padding:0 6px}
 .exprow{display:flex;gap:8px;margin:10px 0}.exprow button{flex:1;margin:0}
 .mrow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;margin:0;padding:12px 4px;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;font:inherit;min-height:48px}.mrow em{color:var(--mute);font-style:normal;font-size:13px;display:block}
 .mfoto{margin:6px 0 10px}.mfoto img{width:100%;max-height:220px;object-fit:cover;border-radius:14px;display:block}.filebtn{display:flex;align-items:center;justify-content:center;cursor:pointer;margin-top:0}
+.filter{flex-wrap:wrap}.filter select{flex:1 1 30%;min-width:0}.filter input{flex:1 1 100%}
+.trow{display:grid!important;grid-template-columns:28px 1fr auto;align-items:center;gap:8px}.trow .rank{font:700 18px 'Inter Tight',Inter,sans-serif;color:var(--accent);text-align:center}
