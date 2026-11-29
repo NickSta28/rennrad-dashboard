@@ -1,11 +1,12 @@
-import { exportSet } from './export.js?v=14';
-import { openWheel } from './wheel.js?v=14';
+import { openManage } from './manage.js?v=15';
+import { exportSet } from './export.js?v=15';
+import { openWheel } from './wheel.js?v=15';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=14';
-import { parseRows, summary, runImport } from './import.js?v=14';
-import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, changesSheet, newView, de as _de } from './views.js?v=14';
-import { years, DEFAULT_LIMITS } from './compute.js?v=14';
-import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=14';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=15';
+import { parseRows, summary, runImport } from './import.js?v=15';
+import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, changesSheet, newView, de as _de } from './views.js?v=15';
+import { years, DEFAULT_LIMITS } from './compute.js?v=15';
+import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=15';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const root = document.getElementById('app');
@@ -46,7 +47,7 @@ async function stats() {
 }
 
 async function dataView() {
-  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 29.11.-14</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
+  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 29.11.-15</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
   <div class="card"><h2>Datenstand</h2><div id="st" class="sub">Wird geladen …</div></div>
   <div class="card"><h2>Rohdatei importieren</h2>
     <div class="sub">Die Datei wird nur in deinem Browser gelesen und unter deinem Login gespeichert.</div>
@@ -185,6 +186,7 @@ function openSettings() {
     wrap.querySelector('#scrim').onclick = close; wrap.querySelector('#shdone').onclick = close;
     wrap.querySelectorAll('[data-acc]').forEach((b) => { b.onclick = () => { st.accent = applyTheme(b.dataset.acc); persistSettings(); draw(); }; });
     wrap.querySelector('[data-goal]')?.parentElement.querySelectorAll('[data-goal]').forEach((b) => { b.onclick = () => { st.goal = Math.max(500, st.goal + +b.dataset.goal); persistSettings(); draw(); }; });
+    wrap.querySelector('[data-manage]').onclick = () => openManage({ sb, state, shell });
     wrap.querySelectorAll('[data-exp]').forEach((b) => { b.onclick = () => { try { const n = exportSet(b.dataset.exp, state.db); wrap.querySelector('#sherr').innerHTML = `<div class="ok">${n} Zeilen exportiert.</div>`; } catch (e) { wrap.querySelector('#sherr').innerHTML = `<div class="err">Export fehlgeschlagen: ${esc(e.message)}</div>`; } }; });
     wrap.querySelectorAll('[data-lim]').forEach((b) => { b.onclick = () => {
       const [k, i, dlt] = b.dataset.lim.split(':'); const v = st.limits[k].slice(); v[+i] = Math.max(100, v[+i] + +dlt);
