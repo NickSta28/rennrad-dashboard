@@ -1,12 +1,12 @@
-import { openManage } from './manage.js?v=21';
-import { exportSet } from './export.js?v=21';
-import { openWheel } from './wheel.js?v=21';
+import { openManage } from './manage.js?v=22';
+import { exportSet } from './export.js?v=22';
+import { openWheel } from './wheel.js?v=22';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=21';
-import { parseRows, summary, runImport } from './import.js?v=21';
-import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, changesSheet, newView, trophyView, jahreView, calendarView, withSeg, de as _de } from './views.js?v=21';
-import { years, DEFAULT_LIMITS } from './compute.js?v=21';
-import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=21';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=22';
+import { parseRows, summary, runImport } from './import.js?v=22';
+import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, changesSheet, newView, trophyView, jahreView, calendarView, withSeg, de as _de } from './views.js?v=22';
+import { years, DEFAULT_LIMITS } from './compute.js?v=22';
+import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=22';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const root = document.getElementById('app');
@@ -47,7 +47,7 @@ async function stats() {
 }
 
 async function dataView() {
-  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 29.11.-21</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
+  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 29.11.-22</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
   <div class="card"><h2>Datenstand</h2><div id="st" class="sub">Wird geladen …</div></div>
   <div class="card"><h2>Rohdatei importieren</h2>
     <div class="sub">Die Datei wird nur in deinem Browser gelesen und unter deinem Login gespeichert.</div>
@@ -112,6 +112,12 @@ function persistSettings() {
     const { error } = await sb.schema('rad').from('settings').upsert({ user_id: session.user.id, accent: state.settings.accent, limits: state.settings.limits, goals: { year: state.settings.goal } }, { onConflict: 'user_id' });
     const e = document.getElementById('sherr'); if (e) e.innerHTML = error ? `<div class="err" role="alert">Speichern fehlgeschlagen: ${esc(error.message)}</div>` : '';
   }, 500);
+}
+
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').then((r) => { r.update(); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update(); }); }).catch(() => {});
 }
 
 const TABS = [['uebersicht', 'Übersicht'], ['raeder', 'Räder'], ['jahre', 'Jahre'], ['fahrten', 'Fahrten'], ['daten', 'Daten']];
