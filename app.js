@@ -1,12 +1,12 @@
-import { openManage } from './manage.js?v=17';
-import { exportSet } from './export.js?v=17';
-import { openWheel } from './wheel.js?v=17';
+import { openManage } from './manage.js?v=18';
+import { exportSet } from './export.js?v=18';
+import { openWheel } from './wheel.js?v=18';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=17';
-import { parseRows, summary, runImport } from './import.js?v=17';
-import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, changesSheet, newView, trophyView, jahreView, calendarView, withSeg, de as _de } from './views.js?v=17';
-import { years, DEFAULT_LIMITS } from './compute.js?v=17';
-import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=17';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=18';
+import { parseRows, summary, runImport } from './import.js?v=18';
+import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, changesSheet, newView, trophyView, jahreView, calendarView, withSeg, de as _de } from './views.js?v=18';
+import { years, DEFAULT_LIMITS } from './compute.js?v=18';
+import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=18';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const root = document.getElementById('app');
@@ -47,7 +47,7 @@ async function stats() {
 }
 
 async function dataView() {
-  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 29.11.-17</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
+  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 29.11.-18</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
   <div class="card"><h2>Datenstand</h2><div id="st" class="sub">Wird geladen …</div></div>
   <div class="card"><h2>Rohdatei importieren</h2>
     <div class="sub">Die Datei wird nur in deinem Browser gelesen und unter deinem Login gespeichert.</div>

@@ -173,3 +173,12 @@ nav button{font-size:13px;padding:0 6px}
 .cd.l1{background:var(--tint);color:var(--ink)}.cd.l2{background:var(--prior,#b9c8f5);color:var(--ink)}.cd.l3{background:color-mix(in srgb,var(--accent) 65%,#fff);color:#fff}.cd.l4{background:var(--accent);color:#fff}.cd.sel{outline:2px solid var(--ink)}.cd:disabled{opacity:1;color:var(--mute)}
 .cm.big .cd{font-size:15px;min-height:46px;aspect-ratio:auto}.calkey .cd{width:18px;height:18px;aspect-ratio:auto;border-radius:5px}
 .calyear{display:none}@media(min-width:768px){.calone,.calmon{display:none}.calyear{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.calyear .card{margin:0}main{max-width:900px}}
+/* iPad Querformat: Seitenleiste links */
+@media (min-width:1000px){
+nav{top:0;right:auto;bottom:0;width:208px;flex-direction:column;justify-content:flex-start;gap:6px;border-top:0;border-right:1px solid var(--line);padding:max(26px,env(safe-area-inset-top)) 14px 20px}
+nav::before{content:'Rennrad';font:700 20px 'Inter Tight',Inter,sans-serif;color:var(--accent);padding:4px 12px 18px}
+nav button{flex:none;max-width:none;width:100%;min-height:46px;text-align:left;padding:0 14px;font-size:15px;border-radius:12px}
+main{max-width:1080px;margin:0 0 0 208px;padding:max(28px,env(safe-area-inset-top)) 32px 40px;width:calc(100% - 208px)}
+.kpis{grid-template-columns:repeat(4,1fr)}
+svg text{font-size:80%}
+}
