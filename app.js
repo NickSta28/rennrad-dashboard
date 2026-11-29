@@ -1,12 +1,12 @@
-import { openManage } from './manage.js?v=16';
-import { exportSet } from './export.js?v=16';
-import { openWheel } from './wheel.js?v=16';
+import { openManage } from './manage.js?v=17';
+import { exportSet } from './export.js?v=17';
+import { openWheel } from './wheel.js?v=17';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=16';
-import { parseRows, summary, runImport } from './import.js?v=16';
-import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, changesSheet, newView, trophyView, de as _de } from './views.js?v=16';
-import { years, DEFAULT_LIMITS } from './compute.js?v=16';
-import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=16';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=17';
+import { parseRows, summary, runImport } from './import.js?v=17';
+import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, changesSheet, newView, trophyView, jahreView, calendarView, withSeg, de as _de } from './views.js?v=17';
+import { years, DEFAULT_LIMITS } from './compute.js?v=17';
+import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=17';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const root = document.getElementById('app');
@@ -47,7 +47,7 @@ async function stats() {
 }
 
 async function dataView() {
-  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 29.11.-16</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
+  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 29.11.-17</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
   <div class="card"><h2>Datenstand</h2><div id="st" class="sub">Wird geladen …</div></div>
   <div class="card"><h2>Rohdatei importieren</h2>
     <div class="sub">Die Datei wird nur in deinem Browser gelesen und unter deinem Login gespeichert.</div>
@@ -155,9 +155,17 @@ async function shell() {
   if (state.view?.type === 'new') { root.innerHTML = newView(d.bikes, d.wheelsets, d.links, d.rides, today, state.view.form); tabbar(); bindNew(); return; }
   const yrs = years(d.rides); if (!state.year) state.year = yrs[0] || today.getFullYear();
   if (state.tab === 'jahre') {
-    root.innerHTML = trophyView(d.rides, d.bikes, today); tabbar();
+    const yrs2 = years(d.rides); state.jseg ||= 'jahre'; state.jyear ||= 'alle'; if (!state.cyear || !yrs2.includes(state.cyear)) { state.cyear = yrs2[0]; state.cmonth = today.getFullYear() === state.cyear ? today.getMonth() : 11; }
+    const html = state.jseg === 'trophaeen' ? trophyView(d.rides, d.bikes, today) : state.jseg === 'kalender' ? calendarView(d.rides, d.bikes, state.cyear, state.cmonth ?? 11, state.cday, today) : jahreView(d.rides, d.bikes, state.jyear, today);
+    root.innerHTML = withSeg(state.jseg, html); tabbar();
     root.querySelector('#set').onclick = openSettings; root.querySelector('#plus').onclick = openNew;
+    const keep = (fn) => { const y = window.scrollY; fn(); shell().then(() => window.scrollTo(0, y)); };
+    root.querySelectorAll('[data-seg]').forEach((b) => { b.onclick = () => { state.jseg = b.dataset.seg; shell(); window.scrollTo(0, 0); }; });
     root.querySelectorAll('[data-ride]').forEach((b) => { b.onclick = () => openRide(b.dataset.ride); });
+    root.querySelectorAll('[data-jy]').forEach((b) => { b.onclick = () => keep(() => { state.jyear = b.dataset.jy; }); });
+    const cy = root.querySelector('#cy'); if (cy) cy.onchange = () => { state.cyear = +cy.value; state.cday = null; shell(); };
+    root.querySelectorAll('[data-cmon]').forEach((b) => { b.onclick = () => keep(() => { state.cmonth = +b.dataset.cmon; state.cday = null; }); });
+    root.querySelectorAll('[data-day]').forEach((b) => { b.onclick = () => keep(() => { state.cday = b.dataset.day; state.cmonth = +b.dataset.day.slice(5, 7) - 1; }); });
     return;
   }
   if (state.tab === 'fahrten') {

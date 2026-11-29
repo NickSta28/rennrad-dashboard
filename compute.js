@@ -110,3 +110,37 @@ export function rangeAvg(rides, from, to, today) {
   }
   return { vals: out, years: Math.abs(to - from) + 1 };
 }
+
+// ---- Jahre-Statistik (Abgleich mit Yearly Dashboard des Excels) ----
+const WDL = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+const sumBy = (a, f) => a.reduce((t, r) => t + (Number(f(r)) || 0), 0);
+const avgOf = (a) => (a.length ? a.reduce((t, x) => t + x, 0) / a.length : null);
+export function yearStats(rides, year) {
+  const s = year === 'alle' ? rides : rides.filter((r) => yearOf(r.datum) === +year);
+  const km = sumBy(s, (r) => r.km); const n = s.length; const hm = sumBy(s, (r) => r.elevation_m);
+  const sp = s.filter((r) => r.art !== 'virtuell' && Number(r.avg_speed) > 0).map((r) => Number(r.avg_speed));
+  const kmMon = Array(12).fill(0); const nWd = Array(7).fill(0); const kmWd = Array(7).fill(0);
+  s.forEach((r) => { kmMon[+r.datum.slice(5, 7) - 1] += Number(r.km) || 0; const w = wdOf(r.datum); nWd[w]++; kmWd[w] += Number(r.km) || 0; });
+  const nYears = year === 'alle' ? Math.max(1, new Set(s.map((r) => yearOf(r.datum))).size) : 1;
+  const mi = kmMon.indexOf(Math.max(...kmMon)); const wi = nWd.indexOf(Math.max(...nWd));
+  const best = (k) => s.reduce((b, r) => (Number(r[k]) > (Number(b?.[k]) || 0) ? r : b), null);
+  return {
+    km, n, avgKm: n ? km / n : 0, avgSpeed: avgOf(sp), hm, avgHm: n ? hm / n : 0,
+    over1000: s.filter((r) => Number(r.elevation_m) >= 1000).length, maxHm: best('elevation_m'), longest: best('km'),
+    topMonth: n ? { name: MONL[mi], km: year === 'alle' ? kmMon[mi] / nYears : kmMon[mi], avg: year === 'alle' } : null,
+    topWd: n ? { name: WDL[wi], n: nWd[wi], avgKm: nWd[wi] ? kmWd[wi] / nWd[wi] : 0 } : null,
+    len: [50, 75, 100, 125, 150].map((l) => [l, s.filter((r) => Number(r.km) >= l).length]),
+  };
+}
+export function yearTotals(rides) {
+  const m = {}; rides.forEach((r) => { const y = yearOf(r.datum); (m[y] ||= { y, km: 0, n: 0 }); m[y].km += Number(r.km) || 0; m[y].n++; });
+  return Object.values(m).sort((a, b) => b.y - a.y);
+}
+// Ø-Puls und Ø-Tempo je Monat; langjähriger Puls-Schnitt über alle Fahrten mit Puls
+export function monthPulse(rides, year) {
+  const s = year === 'alle' ? rides : rides.filter((r) => yearOf(r.datum) === +year);
+  const hrAll = rides.filter((r) => Number(r.avg_hr) > 0).map((r) => Number(r.avg_hr));
+  const per = Array.from({ length: 12 }, (_, m) => { const x = s.filter((r) => +r.datum.slice(5, 7) - 1 === m);
+    return { hr: avgOf(x.filter((r) => Number(r.avg_hr) > 0).map((r) => Number(r.avg_hr))), sp: avgOf(x.filter((r) => r.art !== 'virtuell' && Number(r.avg_speed) > 0).map((r) => Number(r.avg_speed))), n: x.length }; });
+  return { per, hrAvg: avgOf(hrAll) };
+}

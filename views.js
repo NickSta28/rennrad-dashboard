@@ -1,6 +1,6 @@
 // HTML-Erzeugung (reine Funktionen, Node-testbar)
-import { MON, MONL, CLASSES, MONTH_END, yearOverview, pulseCard, bikeWear, bikeStats, years, rangeAvg, DEFAULT_LIMITS } from './compute.js?v=9';
-import { ACCENTS } from './theme.js?v=9';
+import { MON, MONL, CLASSES, MONTH_END, yearOverview, pulseCard, bikeWear, bikeStats, years, rangeAvg, DEFAULT_LIMITS, yearStats, yearTotals, monthPulse } from './compute.js?v=17';
+import { ACCENTS } from './theme.js?v=17';
 
 export const de = (n, d = 0) => Number(n).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -227,4 +227,49 @@ export function trophyView(rides, bikes, today) {
   ${card('Meiste Höhenmeter', top(rides, 'elevation_m'), (r) => de(r.elevation_m) + ' hm')}
   ${card('Schnellste Fahrten (Training)', top(rides.filter((r) => r.art === 'Training'), 'avg_speed'), (r) => de(r.avg_speed, 1) + ' km/h')}
   ${card('Schnellste Fahrten (inkl. Rennen)', top(rides.filter((r) => r.art !== 'virtuell'), 'avg_speed'), (r) => de(r.avg_speed, 1) + ' km/h')}`;
+}
+
+export const JSEGS = [['jahre', 'Jahre'], ['kalender', 'Kalender'], ['trophaeen', 'Trophäen']];
+const segBar = (cur) => `<div class="seg" role="tablist">${JSEGS.map(([k, l]) => `<button type="button" role="tab" class="${k === cur ? 'on' : ''}" data-seg="${k}" aria-selected="${k === cur}">${l}</button>`).join('')}</div>`;
+export const withSeg = (cur, html) => html.replace('</div></div>', '</div></div>' + segBar(cur));
+
+export function jahreView(rides, bikes, jyear, today) {
+  const tot = yearTotals(rides); const ys = tot.map((t) => t.y); const label = jyear === 'alle' ? 'Alltime' : jyear;
+  const st = yearStats(rides, jyear); const maxKm = Math.max(1, ...tot.map((t) => t.km));
+  const kv = (l, v) => `<div class="kv"><span>${l}</span><b>${v}</b></div>`;
+  const rideTxt = (r) => (r ? `${de(r.elevation_m || r.km, r.elevation_m ? 0 : 1)}${r.elevation_m ? ' hm' : ' km'} · ${dmy(r.datum)}` : '–');
+  const mp = monthPulse(rides, jyear); const hrs = mp.per.map((p) => p.hr).filter(Boolean); const sps = mp.per.map((p) => p.sp).filter(Boolean);
+  const hrMin = 100; const hrMax = Math.max(hrMin + 10, ...hrs, mp.hrAvg || 0); const spMax = Math.max(1, ...sps);
+  const pulseRows = mp.per.map((p, i) => `<div class="pm"><span class="pl">${MON[i]}</span><div class="pbar">${p.hr ? `<i style="width:${(p.hr - hrMin) / (hrMax - hrMin) * 100}%"></i><b>${de(p.hr)}</b>` : '<em>–</em>'}${mp.hrAvg ? `<u style="left:${(mp.hrAvg - hrMin) / (hrMax - hrMin) * 100}%"></u>` : ''}</div><div class="sbar">${p.sp ? `<i style="width:${p.sp / spMax * 100}%"></i><b>${de(p.sp, 1)}</b>` : '<em>–</em>'}</div></div>`).join('');
+  return header('Jahre', today) + `<div class="chips" role="tablist" aria-label="Jahr wählen"><button class="chipbtn${jyear === 'alle' ? ' on' : ''}" data-jy="alle">Alltime</button>${ys.map((y) => `<button class="chipbtn${String(y) === String(jyear) ? ' on' : ''}" data-jy="${y}">${y}</button>`).join('')}</div>
+  <div class="card"><h2>Key Stats – ${label}</h2>
+    ${kv('Kilometer', de(st.km) + ' km')}${kv('Fahrten', de(st.n))}${kv('Ø km je Fahrt', de(st.avgKm, 1) + ' km')}${kv('Ø Tempo (ohne virtuell)', st.avgSpeed ? de(st.avgSpeed, 1) + ' km/h' : '–')}
+    ${kv('Höhenmeter', de(st.hm) + ' hm')}${kv('Ø Höhenmeter je Fahrt', de(st.avgHm) + ' hm')}${kv('Fahrten ab 1.000 hm', de(st.over1000))}${kv('Meiste Höhenmeter (Fahrt)', rideTxt(st.maxHm))}${kv('Längste Fahrt', st.longest ? `${de(st.longest.km, 1)} km · ${dmy(st.longest.datum)}` : '–')}
+    ${st.topMonth ? kv(st.topMonth.avg ? 'Aktivster Monat (Ø km)' : 'Aktivster Monat', `${st.topMonth.name} · ${de(st.topMonth.km)} km`) : ''}${st.topWd ? kv('Aktivster Wochentag', `${st.topWd.name} · ${st.topWd.n} Fahrten · Ø ${de(st.topWd.avgKm)} km`) : ''}</div>
+  <div class="card"><h2>Fahrten nach Länge – ${label}</h2>${st.len.map(([l, c]) => kv(`ab ${l} km`, de(c))).join('')}</div>
+  <div class="card"><h2>Ø-Puls &amp; Ø-Tempo je Monat – ${label}</h2><div class="pmh"><span></span><span>Ø-Puls (bpm)</span><span>Ø-Tempo (km/h)</span></div>${pulseRows}<div class="sub">Linie: langjähriger Ø-Puls ${mp.hrAvg ? de(mp.hrAvg) + ' bpm' : ''}. Ohne Messwert bleibt der Monat leer.</div></div>
+  <div class="card"><h2>Kilometer pro Jahr</h2>${tot.map((t) => `<button type="button" class="yr${String(t.y) === String(jyear) ? ' on' : ''}" data-jy="${t.y}"><span>${t.y}</span><div class="bar thin"><i style="width:${t.km / maxKm * 100}%"></i></div><b>${de(t.km)} km</b><em>${t.n}</em></button>`).join('')}<div class="sub">Rechts: Anzahl Fahrten. Tippen wählt das Jahr.</div></div>`;
+}
+
+const lvl = (km) => (km <= 0 ? 0 : km < 50 ? 1 : km < 100 ? 2 : km < 150 ? 3 : 4);
+export function calendarView(rides, bikes, cyear, cmonth, cday, today) {
+  const ys = years(rides); const byDay = {};
+  rides.filter((r) => r.datum.startsWith(String(cyear))).forEach((r) => { (byDay[r.datum] ||= { km: 0, n: 0 }); byDay[r.datum].km += Number(r.km) || 0; byDay[r.datum].n++; });
+  const st = yearStats(rides, cyear);
+  const monthGrid = (m, big) => {
+    const first = new Date(Date.UTC(cyear, m, 1)); const lead = (first.getUTCDay() + 6) % 7; const dim = new Date(Date.UTC(cyear, m + 1, 0)).getUTCDate();
+    let km = 0, n = 0; for (let d = 1; d <= dim; d++) { const k = `${cyear}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`; if (byDay[k]) { km += byDay[k].km; n += byDay[k].n; } }
+    const cells = Array.from({ length: lead }, () => '<i class="cd empty"></i>').concat(Array.from({ length: dim }, (_, i) => { const d = i + 1; const k = `${cyear}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`; const v = byDay[k];
+      return `<button type="button" class="cd l${v ? lvl(v.km) : 0}${cday === k ? ' sel' : ''}" ${v ? `data-day="${k}"` : 'disabled'} aria-label="${d}. ${MONL[m]}${v ? ', ' + de(v.km) + ' km' : ''}"><span>${d}</span>${big && v ? `<small>${de(v.km)}</small>` : ''}</button>`; }));
+    return `<div class="cm${big ? ' big' : ''}"><div class="cmh"><b>${MONL[m]}</b><span>${n} Fahrten · ${de(km)} km</span></div><div class="cwd">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((x) => `<i>${x}</i>`).join('')}</div><div class="cg">${cells.join('')}</div></div>`;
+  };
+  const dayRides = cday ? rides.filter((r) => r.datum === cday).sort((a, b) => (a.uhrzeit || '').localeCompare(b.uhrzeit || '')) : [];
+  const tile = (l, v) => `<div class="tile"><span>${l}</span><b>${v}</b></div>`;
+  return header('Jahre', today) + `<div class="calbar"><select id="cy" aria-label="Jahr">${ys.map((y) => `<option${y === cyear ? ' selected' : ''}>${y}</option>`).join('')}</select></div>
+  <div class="tiles">${tile('Kilometer', de(st.km))}${tile('Fahrten', de(st.n))}${tile('Höhenmeter', de(st.hm))}${tile('Ø Tempo', st.avgSpeed ? de(st.avgSpeed, 1) : '–')}${tile('Fahrten ab 100 km', de(st.len[2][1]))}${tile('Aktivster Monat', st.topMonth ? st.topMonth.name : '–')}</div>
+  <div class="calkey"><span>Weniger</span>${[0, 1, 2, 3, 4].map((l) => `<i class="cd l${l}"></i>`).join('')}<span>Mehr</span><em>Tagesfarbe nach km: &lt;50 · &lt;100 · &lt;150 · ab 150</em></div>
+  <div class="calmon" role="tablist">${MON.map((x, i) => `<button type="button" class="chipbtn${i === cmonth ? ' on' : ''}" data-cmon="${i}">${x}</button>`).join('')}</div>
+  <div class="card calone">${monthGrid(cmonth, true)}</div>
+  <div class="calyear">${Array.from({ length: 12 }, (_, m) => `<div class="card">${monthGrid(m, false)}</div>`).join('')}</div>
+  ${cday ? `<div class="card"><h2>Fahrten am ${dmy(cday)}</h2>${dayRides.map((r) => rideRow(r, bikes, `${esc(bikes.find((b) => same(b.id, r.bike_id))?.label || '')}${r.uhrzeit ? ' · ' + r.uhrzeit.slice(0, 5) + ' Uhr' : ''}${r.elevation_m ? ' · ' + de(r.elevation_m) + ' Hm' : ''}`)).join('')}</div>` : ''}`;
 }
