@@ -1,6 +1,6 @@
 // HTML-Erzeugung (reine Funktionen, Node-testbar)
-import { MON, MONL, CLASSES, MONTH_END, yearOverview, pulseCard, bikeWear, bikeStats, years, rangeAvg, DEFAULT_LIMITS, yearStats, yearTotals, monthPulse } from './compute.js?v=22';
-import { ACCENTS } from './theme.js?v=22';
+import { MON, MONL, CLASSES, MONTH_END, yearOverview, pulseCard, bikeWear, bikeStats, years, rangeAvg, DEFAULT_LIMITS, yearStats, yearTotals, monthPulse } from './compute.js?v=23';
+import { ACCENTS } from './theme.js?v=23';
 
 export const de = (n, d = 0) => Number(n).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -15,7 +15,7 @@ const svg = (k, w = 20, sw = 1.8) => `<svg width="${w}" height="${w}" viewBox="0
 
 export function header(title, today, withYear = '') {
   return `<div class="top"><div><div class="sub">Stand ${dmy(today.toISOString().slice(0, 10))}</div><h1>${title}</h1></div>
-  <div class="tools"><button class="rb" id="set" aria-label="Einstellungen">${svg('gear')}</button><button class="rb fill" id="plus" aria-label="Fahrt erfassen">${svg('plus', 20, 2.4)}</button>${withYear}</div></div>`;
+  <div class="tools"><button class="rb fill" id="plus" aria-label="Fahrt erfassen">${svg('plus', 20, 2.4)}</button>${withYear}</div></div>`;
 }
 
 function bars(vals, labels, { h = 90, prev = null, fmt = (v) => de(v), vlab = 0 } = {}) {
@@ -158,21 +158,29 @@ export function activityView(r, bikes, wheelsets) {
   <button type="button" class="ghostbtn" id="edit">Bearbeiten</button><div id="delbox"><button type="button" class="dangerbtn" id="del">Aktivität löschen</button></div>`;
 }
 
-export function settingsSheet(accent, limits, goal) {
+export function settingsPage(accent, limits, goal) {
   const lim = limits || DEFAULT_LIMITS;
   const stp = (dot, lab, key, i) => `<div class="stp"><div class="sub"><i style="background:${dot}"></i>${lab}</div><div class="stpr"><button data-lim="${key}:${i}:-100" aria-label="weniger">−</button><span>${de(lim[key][i])} km</span><button data-lim="${key}:${i}:100" aria-label="mehr">+</button></div></div>`;
   const rows = [['kette', 'Kette', 'img/kette.png'], ['ritzel', 'Ritzel', 'img/ritzel.png'], ['reifen', 'Reifen', 'img/reifen.png'], ['bremse', 'Bremsscheiben', 'img/bremse.png']];
-  return `<div class="sheet" role="dialog" aria-label="Einstellungen"><div class="row"><h2 class="sh">Einstellungen</h2><button class="link big" id="shdone">Fertig</button></div>
-  <h3>Farbschema</h3><div class="sub">Gilt für alle Ansichten.</div>
+  return `<div class="top"><div><div class="sub">Version 29.11.-23</div><h1>Settings</h1></div></div>
+  <div class="card"><h2>Darstellung &amp; Ziele</h2><h3>Farbschema</h3><div class="sub">Gilt für alle Ansichten.</div>
   <div class="sw">${ACCENTS.map(([n, c]) => `<button data-acc="${c}" aria-label="${n}" aria-pressed="${c === accent}"><span style="background:${c};${c === accent ? 'outline:3px solid ' + c : ''}"></span>${n}</button>`).join('')}</div>
-  <h3>Jahresziel</h3><div class="stpr one"><button data-goal="-100" aria-label="weniger">−</button><span>${de(goal)} km</span><button data-goal="100" aria-label="mehr">+</button></div>
-  <h3>Verschleiß-Grenzen</h3><div class="sub">Ab diesen Kilometern wechselt die Anzeige auf gelb bzw. rot.</div>
-  ${rows.map(([k, n, img]) => `<div class="limrow"><div class="ln"><img src="${img}" alt="" width="26" height="26">${n}</div><div class="two">${stp('#C98A00', 'Gelb ab', k, 0)}${stp('#C0392B', 'Rot ab', k, 1)}</div></div>`).join('')}
-  <h3>Räder &amp; Laufräder</h3><div class="sub">Anlegen, umbenennen, Status ändern, Fotos hochladen.</div>
-  <button type="button" class="ghostbtn" data-manage>Räder &amp; Laufräder verwalten</button>
-  <h3>Daten sichern</h3><div class="sub">Als CSV für Excel. Das Free-Projekt hat keine automatische Sicherung, deshalb ab und zu exportieren.</div>
+  <h3>Jahresziel</h3><div class="stpr one"><button data-goal="-100" aria-label="weniger">−</button><span>${de(goal)} km</span><button data-goal="100" aria-label="mehr">+</button></div></div>
+  <div class="card"><h2>Verschleiß-Grenzen</h2><div class="sub">Ab diesen Kilometern wechselt die Anzeige auf gelb bzw. rot.</div>
+  ${rows.map(([k, n, img]) => `<div class="limrow"><div class="ln"><img src="${img}" alt="" width="26" height="26">${n}</div><div class="two">${stp('#C98A00', 'Gelb ab', k, 0)}${stp('#C0392B', 'Rot ab', k, 1)}</div></div>`).join('')}</div>
+  <div class="card"><h2>Räder &amp; Laufräder</h2><div class="sub">Anlegen, umbenennen, Status ändern, Fotos hochladen.</div>
+  <button type="button" class="ghostbtn" data-manage>Räder &amp; Laufräder verwalten</button></div>
+  <div class="card"><h2>Daten</h2><h3>Datenstand</h3><div id="st" class="sub">Wird geladen …</div>
+  <h3>Sichern</h3><div class="sub">Als CSV für Excel. Das Free-Projekt hat keine automatische Sicherung, deshalb ab und zu exportieren.</div>
   <div class="exprow"><button type="button" class="ghost" data-exp="rides">Fahrten</button><button type="button" class="ghost" data-exp="changes">Wechsel</button><button type="button" class="ghost" data-exp="bikes">Räder</button></div>
-  <div id="sherr"></div></div>`;
+  <div id="sherr"></div></div>
+  <div class="card"><h2>Konto</h2><button class="ghost" id="out">Abmelden</button></div>
+  <div class="card"><h2>Rohdatei importieren</h2>
+    <div class="sub">Die Datei wird nur in deinem Browser gelesen und unter deinem Login gespeichert.</div>
+    <label for="file">Excel-Datei (Blatt „Datenbank_fix“)</label><input id="file" type="file" accept=".xlsx">
+    <div id="pre"></div>
+    <label class="check"><input type="checkbox" id="rep"> Vorhandene Rad-Daten vorher löschen und ersetzen</label>
+    <button id="go" disabled>Importieren</button><div id="msg"></div></div>`;
 }
 
 export function newView(bikes, wheelsets, links, rides, today, form = {}) {

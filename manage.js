@@ -1,5 +1,5 @@
 // Verwaltung: Räder und Laufradsätze anlegen/bearbeiten, Foto-Upload
-import { esc } from './views.js?v=22';
+import { esc } from './views.js?v=23';
 
 const S = (x) => (x === null || x === undefined ? x : String(x));
 async function resizeToBlob(file, max = 1200) {
@@ -13,11 +13,11 @@ async function resizeToBlob(file, max = 1200) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export function openManage({ sb, state, shell }) {
-  document.getElementById('sheetwrap')?.remove();
-  const wrap = document.createElement('div'); wrap.id = 'sheetwrap'; document.body.append(wrap);
+export function openManage({ sb, state, shell, host, onExit }) {
+  let wrap = host;
+  if (!host) { document.getElementById('sheetwrap')?.remove(); wrap = document.createElement('div'); wrap.id = 'sheetwrap'; document.body.append(wrap); }
   const d = state.db; let mode = { k: 'list' }; let pending = null;
-  const close = () => { wrap.remove(); shell(); };
+  const close = host ? () => onExit() : () => { wrap.remove(); shell(); };
   const stat = (id, cur) => `<div class="chiprow" data-group="${id}">${['aktiv', 'inaktiv'].map((s) => `<button type="button" class="chipbtn${s === cur ? ' on' : ''}" data-v="${s}">${s}</button>`).join('')}</div>`;
   const excl = (el) => el.parentElement.querySelectorAll('.chipbtn').forEach((x) => x.classList.toggle('on', x === el));
   const head = (t, back) => `<div class="row"><h2 class="sh">${t}</h2><button class="link big" id="${back ? 'mback' : 'shdone'}">${back ? 'Zurück' : 'Fertig'}</button></div>`;
@@ -56,8 +56,9 @@ export function openManage({ sb, state, shell }) {
     return null;
   };
   const draw = () => {
-    wrap.innerHTML = '<div class="scrim" id="scrim"></div>' + (mode.k === 'list' ? list() : mode.k === 'bike' ? bikeForm(mode.item) : wsForm(mode.item));
-    wrap.querySelector('#scrim').onclick = close;
+    const html = (mode.k === 'list' ? list() : mode.k === 'bike' ? bikeForm(mode.item) : wsForm(mode.item));
+    wrap.innerHTML = host ? html.replace('class="sheet"', 'class="pgwrap"').replace('>Fertig<', '>Zurück<') : '<div class="scrim" id="scrim"></div>' + html;
+    if (!host) wrap.querySelector('#scrim').onclick = close;
     const back = wrap.querySelector('#mback'); if (back) back.onclick = () => { mode = { k: 'list' }; pending = null; draw(); };
     const done = wrap.querySelector('#shdone'); if (done) done.onclick = close;
     wrap.querySelectorAll('[data-group=mstat] .chipbtn').forEach((b) => { b.onclick = () => excl(b); });

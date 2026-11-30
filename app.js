@@ -1,12 +1,12 @@
-import { openManage } from './manage.js?v=22';
-import { exportSet } from './export.js?v=22';
-import { openWheel } from './wheel.js?v=22';
+import { openManage } from './manage.js?v=23';
+import { exportSet } from './export.js?v=23';
+import { openWheel } from './wheel.js?v=23';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=22';
-import { parseRows, summary, runImport } from './import.js?v=22';
-import { overviewView, bikesView, ridesView, ridesList, activityView, settingsSheet, changesSheet, newView, trophyView, jahreView, calendarView, withSeg, de as _de } from './views.js?v=22';
-import { years, DEFAULT_LIMITS } from './compute.js?v=22';
-import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=22';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=23';
+import { parseRows, summary, runImport } from './import.js?v=23';
+import { overviewView, bikesView, ridesView, ridesList, activityView, settingsPage, changesSheet, newView, trophyView, jahreView, calendarView, withSeg, de as _de } from './views.js?v=23';
+import { years, DEFAULT_LIMITS } from './compute.js?v=23';
+import { applyTheme, savedAccent, ACCENTS } from './theme.js?v=23';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const root = document.getElementById('app');
@@ -46,15 +46,7 @@ async function stats() {
   return { n: rides.length, km, hr: rides.filter((r) => r.avg_hr).length, last };
 }
 
-async function dataView() {
-  root.innerHTML = `<div class="top"><div><div class="sub">Daten · Version 29.11.-22</div><h1>Rennrad Dashboard</h1></div><button class="ghost" id="out">Abmelden</button></div>
-  <div class="card"><h2>Datenstand</h2><div id="st" class="sub">Wird geladen …</div></div>
-  <div class="card"><h2>Rohdatei importieren</h2>
-    <div class="sub">Die Datei wird nur in deinem Browser gelesen und unter deinem Login gespeichert.</div>
-    <label for="file">Excel-Datei (Blatt „Datenbank_fix“)</label><input id="file" type="file" accept=".xlsx">
-    <div id="pre"></div>
-    <label class="check"><input type="checkbox" id="rep"> Vorhandene Rad-Daten vorher löschen und ersetzen</label>
-    <button id="go" disabled>Importieren</button><div id="msg"></div></div>`;
+async function bindData() {
   root.querySelector('#out').onclick = async () => { await sb.auth.signOut(); state.db = null; document.querySelector('nav')?.remove(); loginView(); };
   const st = root.querySelector('#st');
   try {
@@ -120,12 +112,12 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then((r) => { r.update(); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update(); }); }).catch(() => {});
 }
 
-const TABS = [['uebersicht', 'Übersicht'], ['raeder', 'Räder'], ['jahre', 'Jahre'], ['fahrten', 'Fahrten'], ['daten', 'Daten']];
+const TABS = [['uebersicht', 'Übersicht'], ['raeder', 'Räder'], ['jahre', 'Jahre'], ['fahrten', 'Fahrten'], ['settings', 'Settings']];
 function tabbar() {
   document.querySelector('nav')?.remove();
   const n = document.createElement('nav'); n.setAttribute('aria-label', 'Hauptmenü');
   n.innerHTML = TABS.map(([k, l]) => `<button class="${k === state.tab && !state.view ? 'on' : ''}" data-t="${k}"${k === state.tab ? ' aria-current="page"' : ''}>${l}</button>`).join('');
-  n.querySelectorAll('button').forEach((b) => { b.onclick = () => { state.tab = b.dataset.t; state.view = null; shell(); window.scrollTo(0, 0); }; });
+  n.querySelectorAll('button').forEach((b) => { b.onclick = () => { state.tab = b.dataset.t; state.view = null; state.sub = null; shell(); window.scrollTo(0, 0); }; });
   document.body.append(n);
 }
 
@@ -150,12 +142,12 @@ function bindActivity(scope, r) {
 
 async function shell() {
   root.classList.remove('md');
-  if (state.tab === 'daten' && !state.view) { await dataView(); tabbar(); return; }
   if (!state.db) {
     root.innerHTML = '<div class="sub">Wird geladen …</div>';
     try { await load(); } catch (e) { root.innerHTML = `<div class="err" role="alert">Datenbank nicht erreichbar: ${esc(e.message)}</div>`; return; }
   }
   const d = state.db; const today = new Date(); const lim = state.settings.limits;
+  if (state.tab === 'settings' && !state.view) { renderSettings(); tabbar(); return; }
   if (state.view?.type === 'ride') {
     const r = d.rides.find((x) => x.id === state.view.id);
     if (!r) { state.view = null; return shell(); }
@@ -170,7 +162,7 @@ async function shell() {
     const yrs2 = years(d.rides); state.jseg ||= 'jahre'; state.jyear ||= 'alle'; if (!state.cyear || !yrs2.includes(state.cyear)) { state.cyear = yrs2[0]; state.cmonth = today.getFullYear() === state.cyear ? today.getMonth() : 11; }
     const html = state.jseg === 'trophaeen' ? trophyView(d.rides, d.bikes, today) : state.jseg === 'kalender' ? calendarView(d.rides, d.bikes, state.cyear, state.cmonth ?? 11, state.cday, today) : jahreView(d.rides, d.bikes, state.jyear, today);
     root.innerHTML = withSeg(state.jseg, html); tabbar();
-    root.querySelector('#set').onclick = openSettings; root.querySelector('#plus').onclick = openNew;
+    root.querySelector('#plus').onclick = openNew;
     const keep = (fn) => { const y = window.scrollY; fn(); shell().then(() => window.scrollTo(0, y)); };
     root.querySelectorAll('[data-seg]').forEach((b) => { b.onclick = () => { state.jseg = b.dataset.seg; shell(); window.scrollTo(0, 0); }; });
     root.querySelectorAll('[data-ride]').forEach((b) => { b.onclick = () => openRide(b.dataset.ride); });
@@ -182,7 +174,7 @@ async function shell() {
   }
   if (state.tab === 'fahrten') {
     root.innerHTML = ridesView(d.rides, d.bikes, state.fy, state.q, today, state.fb || 'alle', state.fo || 'alle'); tabbar();
-    root.querySelector('#set').onclick = openSettings; root.querySelector('#plus').onclick = openNew;
+    root.querySelector('#plus').onclick = openNew;
     const rl = root.querySelector('#rl'); const bind = () => rl.querySelectorAll('[data-ride]').forEach((b) => { b.onclick = () => openRide(b.dataset.ride); });
     const upd = () => { rl.innerHTML = ridesList(d.rides, d.bikes, state.fy, state.q, state.fb || 'alle', state.fo || 'alle'); bind(); };
     root.querySelector('#fy').onchange = (e) => { state.fy = e.target.value; upd(); };
@@ -214,8 +206,8 @@ async function shell() {
   root.innerHTML = state.tab === 'uebersicht' ? overviewView(d.rides, d.bikes, state.year, today, { goal: state.settings.goal, cmp: state.cmp })
     : bikesView(d.rides, d.bikes, d.wheelsets, d.links, d.changes, state.bike, lim, today);
   tabbar();
-  root.querySelector('#set').onclick = openSettings; root.querySelector('#plus').onclick = openNew;
-  root.querySelectorAll('[data-open-settings]').forEach((b) => { b.onclick = openSettings; });
+  root.querySelector('#plus').onclick = openNew;
+  root.querySelectorAll('[data-open-settings]').forEach((b) => { b.onclick = () => { state.tab = 'settings'; state.view = null; shell(); window.scrollTo(0, 0); }; });
   root.querySelectorAll('[data-open-changes]').forEach((b) => { b.onclick = () => openChanges(b.dataset.openChanges); });
   const cf = root.querySelector('#cmp-from'), ct = root.querySelector('#cmp-to');
   if (cf && ct) { const chg = () => { const y = window.scrollY; state.cmp = { from: +cf.value, to: +ct.value }; shell().then(() => window.scrollTo(0, y)); }; cf.onchange = chg; ct.onchange = chg; }
@@ -224,23 +216,24 @@ async function shell() {
   root.querySelectorAll('[data-ride]').forEach((b) => { b.onclick = () => openRide(b.dataset.ride); });
 }
 
-function openSettings() {
-  document.getElementById('sheetwrap')?.remove();
-  const wrap = document.createElement('div'); wrap.id = 'sheetwrap'; document.body.append(wrap);
+function renderSettings() {
+  const st = state.settings;
+  if (state.sub === 'manage') {
+    openManage({ sb, state, shell, host: root, onExit: () => { state.sub = null; shell(); window.scrollTo(0, 0); } });
+    return;
+  }
   const draw = () => {
-    const st = state.settings;
-    wrap.innerHTML = `<div class="scrim" id="scrim"></div>` + settingsSheet(st.accent, st.limits, st.goal);
-    const close = () => { wrap.remove(); shell(); };
-    wrap.querySelector('#scrim').onclick = close; wrap.querySelector('#shdone').onclick = close;
-    wrap.querySelectorAll('[data-acc]').forEach((b) => { b.onclick = () => { st.accent = applyTheme(b.dataset.acc); persistSettings(); draw(); }; });
-    wrap.querySelector('[data-goal]')?.parentElement.querySelectorAll('[data-goal]').forEach((b) => { b.onclick = () => { st.goal = Math.max(500, st.goal + +b.dataset.goal); persistSettings(); draw(); }; });
-    wrap.querySelector('[data-manage]').onclick = () => openManage({ sb, state, shell });
-    wrap.querySelectorAll('[data-exp]').forEach((b) => { b.onclick = () => { try { const n = exportSet(b.dataset.exp, state.db); wrap.querySelector('#sherr').innerHTML = `<div class="ok">${n} Zeilen exportiert.</div>`; } catch (e) { wrap.querySelector('#sherr').innerHTML = `<div class="err">Export fehlgeschlagen: ${esc(e.message)}</div>`; } }; });
-    wrap.querySelectorAll('[data-lim]').forEach((b) => { b.onclick = () => {
+    root.innerHTML = settingsPage(st.accent, st.limits, st.goal);
+    root.querySelectorAll('[data-acc]').forEach((b) => { b.onclick = () => { st.accent = applyTheme(b.dataset.acc); persistSettings(); const y = window.scrollY; draw(); window.scrollTo(0, y); }; });
+    root.querySelectorAll('[data-goal]').forEach((b) => { b.onclick = () => { st.goal = Math.max(500, st.goal + +b.dataset.goal); persistSettings(); const y = window.scrollY; draw(); window.scrollTo(0, y); }; });
+    root.querySelector('[data-manage]').onclick = () => { state.sub = 'manage'; shell(); window.scrollTo(0, 0); };
+    root.querySelectorAll('[data-exp]').forEach((b) => { b.onclick = () => { try { const n = exportSet(b.dataset.exp, state.db); root.querySelector('#sherr').innerHTML = `<div class="ok">${n} Zeilen exportiert.</div>`; } catch (e) { root.querySelector('#sherr').innerHTML = `<div class="err">${esc(e.message)}</div>`; } }; });
+    root.querySelectorAll('[data-lim]').forEach((b) => { b.onclick = () => {
       const [k, i, dlt] = b.dataset.lim.split(':'); const v = st.limits[k].slice(); v[+i] = Math.max(100, v[+i] + +dlt);
       if (v[0] >= v[1]) { if (+i === 0) v[0] = v[1] - 100; else v[1] = v[0] + 100; }
-      st.limits = { ...st.limits, [k]: v }; persistSettings(); draw();
+      st.limits = { ...st.limits, [k]: v }; persistSettings(); const y = window.scrollY; draw(); window.scrollTo(0, y);
     }; });
+    bindData();
   };
   draw();
 }

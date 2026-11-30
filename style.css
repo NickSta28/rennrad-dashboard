@@ -201,3 +201,7 @@ svg text{font-size:80%}
 
 .calhint{margin:8px 0 2px}.kpis.k6 .kpi{text-align:left}@media (min-width:1000px){.kpis.k6{grid-template-columns:repeat(3,1fr)}}
 .md #rl .ride{padding-left:12px;padding-right:12px}.md #rl .ride.sel{border-top-color:transparent}
+
+.pgwrap{max-width:640px}.pgwrap h2.sh{font:700 24px 'Inter Tight',Inter,sans-serif;margin:0}.pgwrap h3{font:600 14px 'Inter Tight',Inter,sans-serif;margin:20px 0 2px}
+@media (min-width:1000px){#app>.pgwrap{grid-column:1/-1}}
+.card h3{font:600 14px 'Inter Tight',Inter,sans-serif;margin:16px 0 2px}
